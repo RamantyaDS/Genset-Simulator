@@ -3,7 +3,7 @@
 import { EMBED } from '../embed';
 import { CameraControls, Environment, Lightformer, Text } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, SMAA } from '@react-three/postprocessing';
 import { useEffect, useLayoutEffect, useMemo, useRef, type ElementRef } from 'react';
 import * as THREE from 'three';
 import { Genset } from '../scene/Genset';
@@ -373,9 +373,10 @@ export function BengkelContent({ drive = true }: { drive?: boolean }) {
   );
 }
 
+// SMAA instead of the composer's default 8× multisampling: the same look, far cheaper on integrated GPUs.
 export function BengkelScene() {
   return (
-    <Canvas shadows dpr={[1, MAX_DPR]} camera={{ position: [12, 7, 12], fov: 40, near: 0.1, far: 120 }}>
+    <Canvas shadows gl={{ antialias: false }} dpr={[1, MAX_DPR]} camera={{ position: [12, 7, 12], fov: 40, near: 0.1, far: 120 }}>
       <color attach="background" args={['#1a1f24']} />
       <hemisphereLight args={['#c9d6e6', '#3a352e', 0.6]} />
       <directionalLight position={[6, 12, 8]} intensity={1.2} castShadow shadow-mapSize={[1024, 1024]} />
@@ -384,8 +385,9 @@ export function BengkelScene() {
         <Lightformer form="circle" intensity={3} position={[6, 9, 6]} scale={3} />
       </Environment>
       <BengkelContent />
-      <EffectComposer>
+      <EffectComposer multisampling={0}>
         <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} />
+        <SMAA />
       </EffectComposer>
     </Canvas>
   );

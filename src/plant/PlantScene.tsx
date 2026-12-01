@@ -6,7 +6,7 @@
 //   clinic, office/workshop, water tower; windows and street lights follow their feeder and the time of day
 import { CameraControls, Line, Text } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, SMAA } from '@react-three/postprocessing';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { FocusHighlight } from '../scene/FocusHighlight';
@@ -680,15 +680,17 @@ function StormOnly() {
 
 // Shadows are off in the plant: the scene is always at night and the moon's shadows barely show, while drawing every
 // set's hundreds of parts into a shadow map was the single biggest cost on a laptop GPU.
+// SMAA instead of the composer's default 8× multisampling: the same look, far cheaper on integrated GPUs.
 export function PlantScene() {
   return (
-    <Canvas dpr={[1, Math.min(MAX_DPR, 1.75)]} onPointerMissed={() => useUI.getState().set({ focus: null })} camera={{ position: [40, 40, 70], fov: 45, near: 0.5, far: 900 }}>
+    <Canvas gl={{ antialias: false }} dpr={[1, Math.min(MAX_DPR, 1.75)]} onPointerMissed={() => useUI.getState().set({ focus: null })} camera={{ position: [40, 40, 70], fov: 45, near: 0.5, far: 900 }}>
       <fog attach="fog" args={['#bcd4e6', 120, 420]} />
       <DayNight />
       <PlantContent />
-      <EffectComposer>
+      <EffectComposer multisampling={0}>
         <UnitHaze />
         <Bloom mipmapBlur luminanceThreshold={1} intensity={0.9} />
+        <SMAA />
       </EffectComposer>
     </Canvas>
   );

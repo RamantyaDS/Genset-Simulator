@@ -1,6 +1,6 @@
 import { CameraControls, Environment, Lightformer } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer, N8AO } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, SMAA } from '@react-three/postprocessing';
 import { useEffect, useRef } from 'react';
 import type * as THREE from 'three';
 import { showAlarms } from '../dse';
@@ -115,6 +115,9 @@ export function ZoneContent({ drive = true }: { drive?: boolean }) {
   );
 }
 
+// Edges are smoothed by SMAA at the end of the effect chain. The composer's default 8× multisampling looked the same
+// but cost more than everything else together on integrated GPUs (24 fps instead of 60 at 1.5× resolution), and the
+// canvas's own antialiasing is never seen behind the composer.
 export function Experience() {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const sun = useRef<THREE.DirectionalLight>(null);
@@ -131,7 +134,7 @@ export function Experience() {
       : { from: [-2.9, 1.4, 0], to: [-4.3, 2.3, 0], width: 0.95 },
   };
   return (
-    <Canvas shadows dpr={[1, MAX_DPR]} onPointerMissed={() => useUI.getState().set({ focus: null })} camera={{ position: [18, 10, 20], fov: 40, near: 0.1, far: 200 }}>
+    <Canvas shadows gl={{ antialias: false }} dpr={[1, MAX_DPR]} onPointerMissed={() => useUI.getState().set({ focus: null })} camera={{ position: [18, 10, 20], fov: 40, near: 0.1, far: 200 }}>
       <fog attach="fog" args={["#1b2532", 40, 150]} />
       <hemisphereLight ref={hemi} args={['#9fb6d6', '#2a2620', 0.5]} />
       <directionalLight
@@ -156,10 +159,11 @@ export function Experience() {
 
       <SkyLight hemi={hemi} sun={sun} />
       <ZoneContent />
-      <EffectComposer>
+      <EffectComposer multisampling={0}>
         {hq ? <N8AO aoRadius={1.2} intensity={2.2} distanceFalloff={0.6} halfRes quality="performance" aoSamples={10} denoiseSamples={4} /> : <></>}
         <HeatHaze sources={haze} />
         <Bloom mipmapBlur luminanceThreshold={1} intensity={0.8} />
+        <SMAA />
       </EffectComposer>
     </Canvas>
   );

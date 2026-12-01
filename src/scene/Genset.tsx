@@ -3,10 +3,11 @@
 // Every component is a clickable <Part> that slides away in the two exploded-view levels; the block turns to glass in
 // level 2 and X-ray so the moving crankshaft, pistons and alternator rotor show.
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { useUI } from '../store';
 import { useGenset } from './source';
+import { bakePart } from './bakePart';
 import { ControlPanel } from './ControlPanel';
 import { BoltRing, Box, Cyl, M, Pipe, useCanvasTexture } from './parts';
 
@@ -30,6 +31,8 @@ function Part({ id, o1 = Z, o2 = Z, children, position }: { id: string; o1?: V3;
     if (lv >= 2) target.set(target.x + o2[0], target.y + o2[1], target.z + o2[2]);
     ref.current!.position.lerp(target, Math.min(1, dt * 3));
   });
+  // its static meshes drawn as one mesh per material
+  useLayoutEffect(() => bakePart(ref.current!), []);
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (src.pick?.()) return;
@@ -58,7 +61,11 @@ function Assembled({ children }: { children: ReactNode }) {
   const ref = useRef<THREE.Group>(null);
   const { view } = useGenset();
   useFrame(() => (ref.current!.visible = view().explode === 0));
-  return <group ref={ref}>{children}</group>;
+  return (
+    <group ref={ref} userData={{ noBake: true }}>
+      {children}
+    </group>
+  );
 }
 
 // Engine block material turns to glass in detailed exploded view and X-ray.
@@ -155,7 +162,7 @@ function FanBlades() {
     (blur.current!.material as THREE.MeshBasicMaterial).opacity = Math.min(0.55, sim.rpm / 1500) * 0.6;
   });
   return (
-    <group position={[-2.16, 1.45, 0]}>
+    <group position={[-2.16, 1.45, 0]} userData={{ noBake: true }}>
       <group ref={blades}>
         <Cyl r={0.16} l={0.18} axis="x" m={M.black} />
         {Array.from({ length: 8 }, (_, i) => (
@@ -278,7 +285,7 @@ function Pistons({ side }: { side: 1 | -1 }) {
     });
   });
   return (
-    <group>
+    <group userData={{ noBake: true }}>
       {CYL_X.map((x, i) => (
         <group key={x}>
           {/* cylinder liner */}
@@ -311,7 +318,7 @@ function Crankshaft() {
   const ref = useRef<THREE.Group>(null);
   useFrame(() => (ref.current!.rotation.x = shaft.angle));
   return (
-    <group ref={ref} position={[0, CRANK_Y, 0]}>
+    <group ref={ref} position={[0, CRANK_Y, 0]} userData={{ noBake: true }}>
       <Cyl r={0.055} l={2.75} axis="x" m={M.steel} position={[-0.55, 0, 0]} />
       {CYL_X.map((x, i) => {
         const t = THROW[i];
@@ -391,7 +398,7 @@ function TurboWheel({ side }: { side: 1 | -1 }) {
   const ref = useRef<THREE.Group>(null);
   useFrame((_, dt) => (ref.current!.rotation.z += (sim.rpm / 1500) * (8 + 10 * Math.min(1, sim.genKw / 1800)) * dt * side));
   return (
-    <group ref={ref}>
+    <group ref={ref} userData={{ noBake: true }}>
       {Array.from({ length: 10 }, (_, i) => (
         <Box key={i} s={[0.012, 0.09, 0.05]} m={M.steel} position={[Math.cos((i / 10) * Math.PI * 2) * 0.05, Math.sin((i / 10) * Math.PI * 2) * 0.05, 0]} rotation={[0, 0.4, (i / 10) * Math.PI * 2]} />
       ))}
@@ -401,7 +408,7 @@ function TurboWheel({ side }: { side: 1 | -1 }) {
 
 function Turbo({ position, side }: { position: V3; side: 1 | -1 }) {
   return (
-    <group position={position}>
+    <group position={position} userData={{ noBake: true }}>
       <mesh material={M.hot} castShadow>
         <torusGeometry args={[0.12, 0.07, 12, 24]} />
       </mesh>
@@ -613,7 +620,7 @@ function Rotor() {
   const ref = useRef<THREE.Group>(null);
   useFrame(() => (ref.current!.rotation.x = shaft.angle));
   return (
-    <group ref={ref} position={[0, CRANK_Y, 0]}>
+    <group ref={ref} position={[0, CRANK_Y, 0]} userData={{ noBake: true }}>
       <Cyl r={0.08} l={1.55} axis="x" m={M.steel} position={[1.72, 0, 0]} />
       <Cyl r={0.3} l={0.85} axis="x" m={M.cast} position={[1.68, 0, 0]} />
       {/* four salient poles with copper field windings */}
@@ -760,7 +767,9 @@ export function Genset() {
       </Shaker>
       {!bare && (
         <Part id="panel" o1={[0.9, 0.4, -1.9]} o2={[1.0, 0, -0.5]}>
-          <ControlPanel />
+          <group userData={{ noBake: true }}>
+            <ControlPanel />
+          </group>
         </Part>
       )}
     </group>
